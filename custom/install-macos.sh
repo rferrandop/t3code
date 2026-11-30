@@ -5,7 +5,8 @@
 set -euo pipefail
 
 repo="${T3CODE_CUSTOM_REPO:-rferrandop/t3code}"
-applications="${T3CODE_APPLICATIONS_DIR:-/Applications}"
+# The per-user folder needs no admin rights; Launchpad and Spotlight index it too.
+applications="${T3CODE_APPLICATIONS_DIR:-$HOME/Applications}"
 
 if [[ "$(uname -m)" != "arm64" ]]; then
   echo "Only Apple silicon builds are produced (see .github/workflows/custom-build.yml)." >&2
@@ -44,6 +45,7 @@ if [[ "$(osascript -e "application \"${name%.app}\" is running" 2>/dev/null)" ==
   osascript -e "quit app \"${name%.app}\""
   while [[ "$(osascript -e "application \"${name%.app}\" is running")" == "true" ]]; do sleep 1; done
 fi
+mkdir -p "$applications"
 rm -rf "${applications:?}/$name"
 ditto "$app" "$applications/$name"
 xattr -dr com.apple.quarantine "$applications/$name" 2>/dev/null || true

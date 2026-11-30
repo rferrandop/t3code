@@ -58,7 +58,7 @@ Install or update the newest build (needs `gh auth login` with access to this re
 curl -fsSL https://raw.githubusercontent.com/rferrandop/t3code/custom/custom/install-macos.sh | bash
 ```
 
-It replaces `/Applications/T3 Code.app`. The build uses the official app id and name, so it keeps the official app's data and settings.
+It installs to `~/Applications/T3 Code.app`, which needs no admin rights; set `T3CODE_APPLICATIONS_DIR=/Applications` to install system-wide instead. The build uses the official app id and name, so it keeps the official app's data and settings. If the official app is still in `/Applications`, delete it, or at least never run both at once: they share the same data, and Spotlight may open either one.
 
 - The build is ad hoc signed. In-app updates are off, so run the script again to update.
 - After each update macOS may ask again for Keychain access ("T3 Code Safe Storage") and for privacy permissions. Choose **Always Allow**.
