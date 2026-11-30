@@ -642,18 +642,26 @@ export const ThreadListV2PendingRow = memo(function ThreadListV2PendingRow(props
     defaultMode: projectDefaults.defaultWorkspaceMode,
     defaultModeSettled: projectDefaults.defaultWorkspaceModeSettled,
   };
+  const draftBranchNeedsRefs =
+    isDraft && pendingDraftBranchNeedsRefs(pendingTask.draft, draftDefaults);
   const draftBranchRefs = useBranches({
     environmentId: pendingTask.environmentId,
-    cwd:
-      isDraft && pendingDraftBranchNeedsRefs(pendingTask.draft, draftDefaults) ? projectCwd : null,
+    cwd: draftBranchNeedsRefs ? projectCwd : null,
+  });
+  const { configuredWorktreeBase } = projectDefaults;
+  const configuredBaseRefs = useBranches({
+    environmentId: pendingTask.environmentId,
+    cwd: draftBranchNeedsRefs && configuredWorktreeBase !== "" ? projectCwd : null,
+    query: configuredWorktreeBase,
   });
   const branch = isDraft
     ? resolvePendingDraftBranch({
         draft: pendingTask.draft,
         defaults: draftDefaults,
         isGitRepo: draftBranchRefs.data?.isRepo ?? true,
-        branches: draftBranchRefs.data?.refs ?? [],
+        branches: [...(configuredBaseRefs.data?.refs ?? []), ...(draftBranchRefs.data?.refs ?? [])],
         projectCwd,
+        configuredWorktreeBase,
       })
     : pendingTask.branch;
 

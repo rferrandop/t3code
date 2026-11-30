@@ -347,6 +347,30 @@ export function sanitizeNewRefName(rawName: string): string {
   return rawName.trim().replace(/[ \t\n\r\f\v]+/g, "-");
 }
 
+/**
+ * The configured default base branch for new worktrees, when listed: the ref of that name, else a
+ * remote's branch of that name. Null when unset or missing, so callers use the repository default.
+ */
+export function findConfiguredWorktreeBase<
+  T extends {
+    readonly name: string;
+    readonly isRemote?: boolean | undefined;
+    readonly remoteName?: string | undefined;
+  },
+>(refs: ReadonlyArray<T>, configured: string): T | null {
+  if (configured.length === 0) return null;
+  return (
+    refs.find((ref) => ref.name === configured) ??
+    refs.find(
+      (ref) =>
+        ref.isRemote === true &&
+        ref.remoteName !== undefined &&
+        ref.name === `${ref.remoteName}/${configured}`,
+    ) ??
+    null
+  );
+}
+
 export function dedupeRemoteBranchesWithLocalMatches(
   refs: ReadonlyArray<VcsRef>,
 ): ReadonlyArray<VcsRef> {

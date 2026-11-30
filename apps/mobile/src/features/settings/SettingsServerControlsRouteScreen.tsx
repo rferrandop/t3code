@@ -25,6 +25,7 @@ import {
 import { SettingsScreen } from "./components/SettingsScreen";
 import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilterHeader";
 import { BranchNamingSettings } from "./components/BranchNamingSettings";
+import { DefaultBaseBranchSettings } from "./components/DefaultBaseBranchSettings";
 import { DatabaseStorageNotice } from "./components/DatabaseStorageNotice";
 import { ListChoiceRow as SettingsChoiceRow } from "../../components/ui/ListChoiceRow";
 import { SettingsSection } from "./components/SettingsSection";
@@ -67,6 +68,7 @@ const PAGE_PROJECT_KEYS: Record<SettingsPage, readonly ProjectScopedServerSettin
   "source-control": ["defaultAutoPull", "removeAgentCreditsOnMerge"],
   worktrees: [
     "newWorktreesStartFromOrigin",
+    "defaultWorktreeBaseBranch",
     "worktreeSubmodules",
     "branchNamingMode",
     "branchNamePrefix",
@@ -479,6 +481,17 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     value={uniform("newWorktreesStartFromOrigin")}
                     disabled={disabledFor("newWorktreesStartFromOrigin")}
                     onValueChange={(value) => write({ newWorktreesStartFromOrigin: value })}
+                  />
+                </SettingsSection>
+                <SettingsSection
+                  title={gt("Default base branch")}
+                  footer={managed("defaultWorktreeBaseBranch")}
+                >
+                  <DefaultBaseBranchSettings
+                    key={targetsKey}
+                    value={uniform("defaultWorktreeBaseBranch")}
+                    disabled={disabledFor("defaultWorktreeBaseBranch")}
+                    onChange={write}
                   />
                 </SettingsSection>
                 <SettingsSection

@@ -157,6 +157,24 @@ describe("fillNewTaskWorkspaceBranch", () => {
     ).toEqual({ mode: "worktree", branch: "origin/main", worktreePath: null });
   });
 
+  it("bases a new worktree on the configured branch, falling back to the default when missing", () => {
+    const selection = { mode: "worktree", branch: null, worktreePath: null } as const;
+    const withDevelop = [{ name: "develop", current: false, isDefault: false }, ...branches];
+    expect(
+      fillNewTaskWorkspaceBranch({
+        ...base,
+        branches: withDevelop,
+        selection,
+        configuredWorktreeBase: "develop",
+      }),
+    ).toMatchObject({ branch: "develop" });
+    expect(
+      fillNewTaskWorkspaceBranch({ ...base, selection, configuredWorktreeBase: "develop" }),
+    ).toMatchObject({
+      branch: "origin/main",
+    });
+  });
+
   it("waits for the workspace default to settle before picking a base", () => {
     const selection = { mode: "worktree", branch: null, worktreePath: null } as const;
     expect(fillNewTaskWorkspaceBranch({ ...base, selection, worktreeDefaultSettled: false })).toBe(

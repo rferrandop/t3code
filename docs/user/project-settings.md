@@ -27,6 +27,7 @@ Use the **"Applying settings for …"** selector at the top of Settings (web/des
 
 Configure worktrees in **Settings → Worktrees** (environment default or project override):
 
+- **Default base branch**: The branch new worktree threads start from, such as `develop`. Leave it empty to use the repository's default branch, which is also used in any repository that has no branch of that name.
 - **Projects inside another repository**: A project folder that sits inside a repository without being committed to it can't start a worktree; T3 Code names that repository's root instead of checking out the whole parent tree. Add the repository root as the project, or run `git init` in the folder and create an initial commit.
 
 - **Branch naming**: Choose a static prefix (default `t3/`), model-selected semantic prefix (`feat/`, `fix/`), or custom instructions. Falls back to the temporary branch name if generation fails or collides.

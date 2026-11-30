@@ -90,6 +90,28 @@ describe("resolveDefaultWorktreeBaseBranch", () => {
       ]),
     ).toBe("feature");
   });
+
+  it("prefers the configured base branch when listed, locally or on a remote", () => {
+    const refs = [
+      { name: "main", isDefault: true, current: true },
+      {
+        name: "origin/develop",
+        isDefault: false,
+        current: false,
+        isRemote: true,
+        remoteName: "origin",
+      },
+    ];
+    expect(resolveDefaultWorktreeBaseBranch(refs, "develop")).toBe("origin/develop");
+    expect(
+      resolveDefaultWorktreeBaseBranch(
+        [{ name: "develop", isDefault: false, current: false }, ...refs],
+        "develop",
+      ),
+    ).toBe("develop");
+    expect(resolveDefaultWorktreeBaseBranch(refs, "missing")).toBe("main");
+    expect(resolveDefaultWorktreeBaseBranch(refs, "")).toBe("main");
+  });
 });
 
 describe("resolveLocalCheckoutBranchMismatch", () => {

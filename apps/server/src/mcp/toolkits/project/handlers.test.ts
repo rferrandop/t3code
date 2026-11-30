@@ -58,6 +58,7 @@ const clientLaunchHarness = (input: {
   readonly defaultRuntimeMode?: RuntimeMode;
   readonly newWorktreesStartFromOrigin?: boolean;
   readonly defaultThreadEnvMode?: "local" | "worktree";
+  readonly defaultWorktreeBaseBranch?: string;
   readonly fallbackModel?: ModelSelection;
   readonly providers?: readonly ServerProvider[];
   /** Where Settings saves a project's model; the legacy project field stays null. */
@@ -97,6 +98,9 @@ const clientLaunchHarness = (input: {
       ...(input.defaultThreadEnvMode === undefined
         ? {}
         : { defaultThreadEnvMode: input.defaultThreadEnvMode }),
+      ...(input.defaultWorktreeBaseBranch === undefined
+        ? {}
+        : { defaultWorktreeBaseBranch: input.defaultWorktreeBaseBranch }),
       ...(input.overrideModel === undefined
         ? {}
         : {
@@ -1096,6 +1100,52 @@ it.effect("a launch that omits its workspace follows the new-threads-in-a-worktr
         launched.map((launch) => launch.workspaceStrategy.type),
         source,
       ).toEqual(["worktree", "root"]);
+    }
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect("a defaulted worktree launch starts from the configured base branch when it exists", () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    for (const [configured, expected] of [
+      ["develop", "develop"],
+      ["missing", "main"],
+      ["", "main"],
+    ] as const) {
+      const repo = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-launch-base-" });
+      const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
+      const { projectId, dependencies } = clientLaunchHarness({
+        runtimeModeCeiling: "auto",
+        launched,
+        workspaceRoot: repo,
+        defaultThreadEnvMode: "worktree",
+        defaultWorktreeBaseBranch: configured,
+      });
+      const git = yield* GitVcsDriver.GitVcsDriver.pipe(Effect.provide(dependencies));
+      for (const args of [
+        ["init", "-b", "main"],
+        ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "--allow-empty", "-m", "init"],
+        ["branch", "develop"],
+      ]) {
+        yield* git.execute({ operation: "test.setupRepo", cwd: repo, args });
+      }
+      const toolkit = yield* ProjectToolkit.pipe(
+        Effect.provide(
+          McpToolAccess.HandlersLayer.layer(ProjectHandlers.layer).pipe(
+            Layer.provide(dependencies),
+          ),
+        ),
+      );
+      yield* toolkit
+        .handle("t3_thread_launch", { title: "Fix", projectId })
+        .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(dependencies));
+
+      expect(
+        launched.map((launch) =>
+          launch.workspaceStrategy.type === "worktree" ? launch.workspaceStrategy.baseRef : null,
+        ),
+        configured,
+      ).toEqual([expected]);
     }
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

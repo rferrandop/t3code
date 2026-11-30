@@ -929,6 +929,13 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("new worktrees start remote origin latest fetched branch local")],
   },
   {
+    id: "default-worktree-base-branch",
+    title: msg("Default base branch"),
+    to: "/settings/worktrees",
+    scope: "project-defaults",
+    searchTerms: [msg("new worktrees base branch start from main develop default")],
+  },
+  {
     id: "add-project-starts-in",
     title: msg("Add project starts in"),
     to: "/settings/threads",

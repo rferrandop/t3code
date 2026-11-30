@@ -81,5 +81,6 @@ export function useNewTaskProjectDefaults(project: EnvironmentProject | null) {
     projectSettings,
     defaultWorkspaceMode,
     defaultWorkspaceModeSettled,
+    configuredWorktreeBase: projectSettings.settings.defaultWorktreeBaseBranch,
   };
 }

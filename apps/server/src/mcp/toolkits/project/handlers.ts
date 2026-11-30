@@ -142,6 +142,7 @@ const NON_REPOSITORY_FATAL =
 /** Branches from the checkout's current branch, as the composer does; a checkout with no commit or a detached HEAD stays shared. */
 const defaultWorktreeStrategy = Effect.fn("mcp.defaultWorktreeStrategy")(function* (
   workspaceRoot: string,
+  configuredBaseBranch: string,
 ): Effect.fn.Return<
   OrchestrationV2ThreadLaunchWorkspaceStrategy | undefined,
   OrchestratorMcpFailure,
@@ -167,6 +168,26 @@ const defaultWorktreeStrategy = Effect.fn("mcp.defaultWorktreeStrategy")(functio
   if (commit?.exitCode === 1 || (commit !== null && NON_REPOSITORY_FATAL.test(commit.stderr)))
     return undefined;
   if (commit?.exitCode !== 0) return yield* unreadable;
+  if (configuredBaseBranch.length > 0) {
+    const configured = yield* git
+      .execute({
+        operation: "mcp.defaultWorktreeStrategy",
+        cwd: workspaceRoot,
+        args: [
+          "rev-parse",
+          "--verify",
+          "--quiet",
+          "--end-of-options",
+          `${configuredBaseBranch}^{commit}`,
+        ],
+        allowNonZeroExit: true,
+        timeoutMs: 5_000,
+      })
+      .pipe(Effect.orElseSucceed(() => null));
+    // A repository without the configured branch starts from its checked-out branch instead.
+    if (configured?.exitCode === 0)
+      return { type: "worktree" as const, baseRef: configuredBaseBranch };
+  }
   // symbolic-ref skips the index, so a held index lock cannot drop the launch into the shared checkout.
   const head = yield* git
     .execute({
@@ -403,7 +424,10 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
           projectSettings !== undefined &&
           (projectSettings.defaultThreadEnvMode ??
             (yield* projectFileThreadEnvMode(project.workspaceRoot))) === "worktree"
-            ? yield* defaultWorktreeStrategy(project.workspaceRoot)
+            ? yield* defaultWorktreeStrategy(
+                project.workspaceRoot,
+                projectSettings.defaultWorktreeBaseBranch,
+              )
             : workspaceStrategy;
         // An omitted startFromOrigin follows the new-worktree setting, as the composer and
         // t3_worktree_handoff do. Otherwise a stale local branch silently becomes the base.

@@ -10,7 +10,7 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { ThreadStructureRuntime } from "@t3tools/client-runtime/state/shell";
 import * as Schema from "effect/Schema";
 import { msg } from "gt-react";
-import { sanitizeNewRefName } from "@t3tools/shared/git";
+import { findConfiguredWorktreeBase, sanitizeNewRefName } from "@t3tools/shared/git";
 import { workspaceRelativeFilePath } from "@t3tools/shared/path";
 import { toSortableTimestamp } from "@t3tools/client-runtime/state/thread-sort";
 import { m, type MessageResolver } from "../i18n/messages";
@@ -272,12 +272,16 @@ export function isBranchHoldCurrent(
 }
 
 /**
- * The base a New worktree thread gets without the user picking one. Only a listed ref qualifies:
- * during a clone the status names an unborn HEAD that no ref backs.
+ * The base a New worktree thread gets without the user picking one: the configured default base
+ * branch, else the repository default. Only a listed ref qualifies: during a clone the status names
+ * an unborn HEAD that no ref backs.
  */
 export function resolveDefaultWorktreeBaseBranch(
-  refs: ReadonlyArray<Pick<VcsRef, "name" | "isDefault" | "current">>,
+  refs: ReadonlyArray<Pick<VcsRef, "name" | "isDefault" | "current" | "isRemote" | "remoteName">>,
+  configured = "",
 ): string | null {
+  const configuredRef = findConfiguredWorktreeBase(refs, configured);
+  if (configuredRef !== null) return configuredRef.name;
   return (refs.find((ref) => ref.isDefault) ?? refs.find((ref) => ref.current))?.name ?? null;
 }
 

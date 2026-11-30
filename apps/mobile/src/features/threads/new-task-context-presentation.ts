@@ -1,4 +1,4 @@
-import { sanitizeNewRefName } from "@t3tools/shared/git";
+import { findConfiguredWorktreeBase, sanitizeNewRefName } from "@t3tools/shared/git";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 import { resolveSendEnvMode } from "@t3tools/shared/projectSettings";
@@ -158,16 +158,20 @@ export function fillNewTaskWorkspaceBranch(input: {
     readonly current: boolean;
     readonly isDefault: boolean;
     readonly isRemote?: boolean;
+    readonly remoteName?: string;
     readonly worktreePath?: string | null;
   }>;
   readonly projectCwd: string | null;
   readonly worktreeDefaultSettled: boolean;
+  /** Empty, or missing from the repository, falls back to its default branch. */
+  readonly configuredWorktreeBase?: string;
 }): ComposerDraftWorkspaceSelection {
   const { selection } = input;
   if (selection.branch !== null) return selection;
   if (selection.mode === "worktree") {
     // The default may only exist as origin/<default>, so search remote refs too.
     const base =
+      findConfiguredWorktreeBase(input.branches, input.configuredWorktreeBase ?? "") ??
       input.branches.find((branch) => branch.isDefault) ??
       input.branches.find((branch) => !branch.isRemote && branch.current) ??
       null;
@@ -200,6 +204,7 @@ export function resolveNewTaskDraftWorkspace(input: {
   readonly tracksGitRepositories?: boolean | undefined;
   readonly branches: Parameters<typeof fillNewTaskWorkspaceBranch>[0]["branches"];
   readonly projectCwd: string | null;
+  readonly configuredWorktreeBase?: string;
 }): ComposerDraftWorkspaceSelection {
   const selection = input.canChooseWorkspace ? input.selection : undefined;
   return fillNewTaskWorkspaceBranch({
@@ -211,6 +216,7 @@ export function resolveNewTaskDraftWorkspace(input: {
     }),
     branches: input.branches,
     projectCwd: input.projectCwd,
+    configuredWorktreeBase: input.configuredWorktreeBase,
     worktreeDefaultSettled: selection?.mode !== undefined || input.defaultModeSettled,
   });
 }

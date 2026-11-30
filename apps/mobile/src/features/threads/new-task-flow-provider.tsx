@@ -410,6 +410,16 @@ export function NewTaskFlowProvider(
     cwd: selectedProject?.workspaceRoot || null,
   });
   const branchesLoading = branchState.isPending && branchState.data === null;
+  const { configuredWorktreeBase } = projectDefaults;
+  // Searched on its own: the first page of refs may not list it.
+  const configuredBaseRefs = useBranches({
+    environmentId: selectedProject?.environmentId ?? null,
+    cwd:
+      props.active !== false && configuredWorktreeBase !== ""
+        ? selectedProject?.workspaceRoot || null
+        : null,
+    query: configuredWorktreeBase,
+  });
   const allBranchRefs = branchState.refs;
   const availableBranches = pipe(
     allBranchRefs,
@@ -421,11 +431,13 @@ export function NewTaskFlowProvider(
       selection,
       canChooseWorkspace,
       defaultMode: defaultWorkspaceMode,
-      defaultModeSettled: projectDefaults.defaultWorkspaceModeSettled,
+      defaultModeSettled:
+        projectDefaults.defaultWorkspaceModeSettled && !configuredBaseRefs.isPending,
       isGitRepo,
       tracksGitRepositories,
-      branches: allBranchRefs,
+      branches: [...(configuredBaseRefs.data?.refs ?? []), ...allBranchRefs],
       projectCwd: selectedProject?.workspaceRoot ?? null,
+      configuredWorktreeBase,
     });
   const workspaceSelection = resolveWorkspaceSelection(selectedProjectDraft.workspaceSelection);
   const workspaceMode = workspaceSelection.mode;

@@ -6,6 +6,7 @@ import { useLogicalProjectEnvironments } from "../../hooks/useLogicalProjectEnvi
 import { useScratchProject } from "../../hooks/useScratchProject";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import {
+  DEFAULT_SERVER_SETTINGS,
   type EnvironmentId,
   type ProviderDriverKind,
   ProviderInstanceId,
@@ -32,7 +33,11 @@ import {
   selectProjectGroupingSettings,
 } from "@t3tools/client-runtime/state/project-grouping";
 import { useComposerDraftStore, DraftId } from "../../composerDraftStore";
-import { type EnvironmentPresentation, useEnvironmentProviders } from "../../state/environments";
+import {
+  type EnvironmentPresentation,
+  readEnvironment,
+  useEnvironmentProviders,
+} from "../../state/environments";
 import { currentClientMetadata } from "../../connection/platform";
 import { readProject, readProjects, subscribeProjects, useProjects } from "../../state/entities";
 import { serverEnvironment } from "../../state/server";
@@ -44,6 +49,8 @@ import { retargetDraftWorkspace } from "../../lib/retargetDraftWorkspace";
 import { trackPendingWorkspaceDefault } from "../../lib/draftWorkspaceDefaults";
 import { vcsEnvironment } from "../../state/vcs";
 import { resolveDefaultWorktreeBaseBranch } from "../BranchToolbar.logic";
+import { findConfiguredWorktreeBase } from "@t3tools/shared/git";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { seedDraftModelSelection } from "../../lib/seedDraftModelSelection";
 import { draftFanoutSelectionsAtom } from "./chatViewSend";
 
@@ -196,6 +203,25 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
         if (matching.value.refs.some((ref) => ref.name === branch)) return branch;
         cursor = matching.value.nextCursor ?? undefined;
       } while (cursor !== undefined && !call.signal.aborted);
+    }
+    const configured = resolveProjectSettings(
+      readEnvironment(environmentId)?.serverConfig?.settings ?? DEFAULT_SERVER_SETTINGS,
+      projectRef.projectId,
+      readProject(projectRef),
+    ).settings.defaultWorktreeBaseBranch;
+    if (configured) {
+      const matching = await readRefs(
+        {
+          environmentId,
+          input: { cwd, query: configured, includeMatchingRemoteRefs: true, limit: 10 },
+        },
+        call,
+      );
+      const configuredRef =
+        matching._tag === "Success"
+          ? findConfiguredWorktreeBase(matching.value.refs, configured)
+          : null;
+      if (configuredRef) return configuredRef.name;
     }
     const result = await readRefs({ environmentId, input: { cwd, limit: 2 } }, call);
     return result._tag === "Success" ? resolveDefaultWorktreeBaseBranch(result.value.refs) : null;

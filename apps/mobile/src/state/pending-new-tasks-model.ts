@@ -72,6 +72,7 @@ export function resolvePendingDraftBranch(input: {
   readonly isGitRepo: boolean;
   readonly branches: Parameters<typeof resolveNewTaskDraftWorkspace>[0]["branches"];
   readonly projectCwd: string | null;
+  readonly configuredWorktreeBase?: string;
 }): string | null {
   return resolveNewTaskDraftWorkspace({
     selection: input.draft.workspaceSelection,
@@ -81,6 +82,7 @@ export function resolvePendingDraftBranch(input: {
     isGitRepo: input.isGitRepo,
     branches: input.branches,
     projectCwd: input.projectCwd,
+    configuredWorktreeBase: input.configuredWorktreeBase,
   }).branch;
 }
 
