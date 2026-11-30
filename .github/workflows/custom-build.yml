@@ -58,9 +58,19 @@ jobs:
 
   macos:
     name: macOS app
-    runs-on: macos-26
+    # macos-26 runners can queue for a long time on free plans; macos-15 ships
+    # Xcode 26 too, which the Apple Speech helper needs for SpeechAnalyzer.
+    runs-on: macos-15
     timeout-minutes: 60
     steps:
+      - name: Select Xcode 26
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcode="$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | sort -V | tail -n 1)"
+          echo "DEVELOPER_DIR=$xcode/Contents/Developer" >> "$GITHUB_ENV"
+          echo "Using $xcode"
+
       - name: Checkout
         shell: bash
         env:
