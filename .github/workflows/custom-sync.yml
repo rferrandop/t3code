@@ -3,7 +3,7 @@ name: Custom sync
 # Merges upstream pingdotgg/t3code main into the custom branch, mirrors it to
 # main, and keeps upstream's own workflows disabled in this fork. The push uses
 # CUSTOM_SYNC_TOKEN because GITHUB_TOKEN may not push upstream's workflow file
-# changes, and because pushes made with GITHUB_TOKEN do not start Custom build.
+# changes.
 
 on:
   schedule:
@@ -25,6 +25,7 @@ jobs:
       # actions/checkout is avoided for the same reason as upstream: its
       # credential cleanup trips on the orphaned gitlinks under .repos.
       - name: Merge upstream
+        id: merge
         shell: bash
         env:
           SYNC_TOKEN: ${{ secrets.CUSTOM_SYNC_TOKEN }}
@@ -60,8 +61,19 @@ jobs:
             exit 1
           else
             git push origin HEAD:custom
+            echo "pushed=true" >> "$GITHUB_OUTPUT"
           fi
           git push origin "${upstream_sha}:refs/heads/main"
+
+      # The PAT push alone has been seen to start no Custom build, so dispatch it
+      # explicitly; its concurrency group cancels a duplicate push-triggered run.
+      - name: Start Custom build
+        if: steps.merge.outputs.pushed == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run custom-build.yml --ref custom
 
       # Upstream's workflows target pingdotgg's runners and secrets, and new ones
       # arrive enabled, so every sync disables whatever is not ours.
