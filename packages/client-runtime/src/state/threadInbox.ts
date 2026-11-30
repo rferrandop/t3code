@@ -49,6 +49,48 @@ export function asLaunchingThread<T extends EnvironmentThreadShell>(thread: T): 
   };
 }
 
+type ReviewThreadInput = Pick<
+  EnvironmentThreadShell,
+  "pullRequests" | "latestRun" | "latestUserAuthoredMessageAt"
+> & {
+  readonly lastVisitedAt?: string | null | undefined;
+};
+
+function reviewPullRequestsOf(thread: Pick<EnvironmentThreadShell, "pullRequests">) {
+  return thread.pullRequests.filter(
+    (link) =>
+      link.source !== "stack-dismissed" &&
+      link.snapshot?.state === "open" &&
+      !link.snapshot.isDraft,
+  );
+}
+
+/** Whether the thread links an open pull request that is out for review. */
+export function isThreadInReview(thread: Pick<EnvironmentThreadShell, "pullRequests">): boolean {
+  return reviewPullRequestsOf(thread).length > 0;
+}
+
+/**
+ * When a pull request in review last changed after the user or their agent last touched the
+ * thread, or null. The agent's own pushes and comments land before its run completes, so only
+ * later activity (reviews, comments, pushes by others) counts.
+ */
+export function unseenPullRequestActivityAt(thread: ReviewThreadInput): number | null {
+  const seenAt = Math.max(
+    toSortableTimestamp(thread.lastVisitedAt ?? undefined) ?? 0,
+    toSortableTimestamp(thread.latestRun?.completedAt ?? undefined) ?? 0,
+    toSortableTimestamp(thread.latestUserAuthoredMessageAt ?? undefined) ?? 0,
+  );
+  let latest: number | null = null;
+  for (const link of reviewPullRequestsOf(thread)) {
+    const changedAt = toSortableTimestamp(link.snapshot?.updatedAt ?? undefined);
+    if (changedAt !== null && changedAt > seenAt && (latest === null || changedAt > latest)) {
+      latest = changedAt;
+    }
+  }
+  return latest;
+}
+
 type InboxThreadInput = Pick<
   EnvironmentThreadShell,
   "id" | "environmentId" | "createdAt" | "unsettledAt" | "latestRun"
