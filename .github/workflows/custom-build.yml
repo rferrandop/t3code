@@ -110,7 +110,8 @@ jobs:
           # replace itself with an official release.
           env -u GITHUB_REPOSITORY node scripts/build-desktop-artifact.ts \
             --platform mac --target dmg --arch arm64 \
-            --version "$version" --output-dir release
+            --build-version "$version" --output-dir release
+          ls release/*.dmg
 
       - name: Publish draft release
         shell: bash
