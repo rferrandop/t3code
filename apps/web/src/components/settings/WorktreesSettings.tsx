@@ -1,11 +1,9 @@
 import { DEFAULT_UNIFIED_SETTINGS } from "@t3tools/contracts/settings";
 import { useGT } from "gt-react";
-import { useRef } from "react";
 
-import { Input } from "../ui/input";
 import { AdvancedSettings } from "./AdvancedSettings";
 import { BranchNamingSettings } from "./BranchNamingSettings";
-import { WorktreeSubmodulesRow } from "./ProjectDefaultsSettings";
+import { DefaultBaseBranchRow, WorktreeSubmodulesRow } from "./ProjectDefaultsSettings";
 import { ScopedSwitch } from "./ScopedSwitch";
 import { useSettingsScope } from "./SettingsScopeContext";
 import {
@@ -16,11 +14,7 @@ import {
 } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { WorktreeCleanupSection, WorktreesDirectoryRow } from "./StorageSettings";
-import {
-  useScopedSettings,
-  useScopedSettingsMixed,
-  useUpdateScopedSettings,
-} from "./useScopedSettings";
+import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
 
 function StartFromRemoteRow() {
   const gt = useGT();
@@ -56,58 +50,6 @@ function StartFromRemoteRow() {
             updateSettings({ newWorktreesStartFromOrigin: Boolean(checked) })
           }
           aria-label={gt("Start new worktrees from remote by default")}
-        />
-      }
-    />
-  );
-}
-
-function DefaultBaseBranchRow() {
-  const gt = useGT();
-  const searchableSetting = useSearchableSetting();
-  const settings = useScopedSettings();
-  const updateSettings = useUpdateScopedSettings();
-  const { targets } = useSettingsScope();
-  const mixed = useScopedSettingsMixed(["defaultWorktreeBaseBranch"]);
-  const edited = useRef(false);
-  const scopeKey = targets.map((target) => `${target.environmentId}:${target.projectId}`).join(",");
-  return (
-    <SettingsRow
-      serverScoped
-      settingKeys={["defaultWorktreeBaseBranch"]}
-      {...searchableSetting("default-worktree-base-branch")}
-      description={gt(
-        "The branch new worktree threads start from. Leave empty to use the repository's default branch, which is also used when a repository has no branch of this name.",
-      )}
-      resetAction={
-        mixed || settings.defaultWorktreeBaseBranch !== "" ? (
-          <SettingResetButton
-            ariaLabel={gt("Reset default base branch to default")}
-            onClick={() => updateSettings({ defaultWorktreeBaseBranch: "" })}
-          />
-        ) : null
-      }
-      control={
-        <Input
-          key={`${scopeKey}:${mixed}:${settings.defaultWorktreeBaseBranch}`}
-          aria-label={gt("Default base branch")}
-          autoCapitalize="none"
-          spellCheck={false}
-          onChange={() => {
-            edited.current = true;
-          }}
-          placeholder={
-            mixed
-              ? gt("Mixed", { $context: "values differ across targets" })
-              : gt("Repository default")
-          }
-          defaultValue={mixed ? "" : settings.defaultWorktreeBaseBranch}
-          onBlur={(event) => {
-            const value = event.target.value.trim();
-            if (edited.current && (mixed || value !== settings.defaultWorktreeBaseBranch))
-              updateSettings({ defaultWorktreeBaseBranch: value });
-            edited.current = false;
-          }}
         />
       }
     />

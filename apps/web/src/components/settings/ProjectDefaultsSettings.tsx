@@ -8,6 +8,7 @@ import { createModelSelection, pickModelSelection } from "@t3tools/shared/model"
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
+import { useRef } from "react";
 
 import { useClientSettings } from "../../hooks/useSettings";
 import {
@@ -23,6 +24,7 @@ import { ProviderModelPicker } from "../chat/ProviderModelPicker";
 import { runtimeModeConfig, runtimeModeOptions } from "../chat/runtimeModeConfig";
 import { PULL_REQUEST_MERGE_METHOD_LABELS } from "../pullRequest/pullRequestDetail.logic";
 import { TraitsPicker } from "../chat/TraitsPicker";
+import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { toastManager } from "../ui/toast";
 import { Switch } from "../ui/switch";
@@ -360,6 +362,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
           {modelRow}
           {fallbackRow}
           {workspaceRow}
+          <DefaultBaseBranchRow />
         </>
       ) : category === "general" ? (
         <>
@@ -625,6 +628,61 @@ export function WorktreeSubmodulesRow() {
             ))}
           </SelectPopup>
         </Select>
+      }
+    />
+  );
+}
+
+export function DefaultBaseBranchRow() {
+  const gt = useGT();
+  const searchableSetting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const { scope, targets } = useSettingsScope();
+  const isProjectScope = scope.kind === "project" || scope.kind === "checkout";
+  const mixed = useScopedSettingsMixed(["defaultWorktreeBaseBranch"]);
+  const edited = useRef(false);
+  const scopeKey = targets.map((target) => `${target.environmentId}:${target.projectId}`).join(",");
+  return (
+    <SettingsRow
+      serverScoped
+      settingKeys={["defaultWorktreeBaseBranch"]}
+      {...searchableSetting("default-worktree-base-branch")}
+      description={gt(
+        "The branch new worktree threads start from. Leave empty to use the repository's default branch, which is also used when a repository has no branch of this name.",
+      )}
+      resetAction={
+        // A project override resets from its inheritance menu; writing "" would pin the
+        // repository default instead of inheriting.
+        !isProjectScope && (mixed || settings.defaultWorktreeBaseBranch !== "") ? (
+          <SettingResetButton
+            ariaLabel={gt("Reset default base branch to default")}
+            onClick={() => updateSettings({ defaultWorktreeBaseBranch: "" })}
+          />
+        ) : null
+      }
+      control={
+        <Input
+          key={`${scopeKey}:${mixed}:${settings.defaultWorktreeBaseBranch}`}
+          aria-label={gt("Default base branch")}
+          autoCapitalize="none"
+          spellCheck={false}
+          onChange={() => {
+            edited.current = true;
+          }}
+          placeholder={
+            mixed
+              ? gt("Mixed", { $context: "values differ across targets" })
+              : gt("Repository default")
+          }
+          defaultValue={mixed ? "" : settings.defaultWorktreeBaseBranch}
+          onBlur={(event) => {
+            const value = event.target.value.trim();
+            if (edited.current && (mixed || value !== settings.defaultWorktreeBaseBranch))
+              updateSettings({ defaultWorktreeBaseBranch: value });
+            edited.current = false;
+          }}
+        />
       }
     />
   );

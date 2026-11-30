@@ -432,7 +432,9 @@ export function NewTaskFlowProvider(
       canChooseWorkspace,
       defaultMode: defaultWorkspaceMode,
       defaultModeSettled:
-        projectDefaults.defaultWorkspaceModeSettled && !configuredBaseRefs.isPending,
+        projectDefaults.defaultWorkspaceModeSettled &&
+        // Ref lists stream, so `isPending` stays true after the first result arrives.
+        !(configuredBaseRefs.isPending && configuredBaseRefs.data === null),
       isGitRepo,
       tracksGitRepositories,
       branches: [...(configuredBaseRefs.data?.refs ?? []), ...allBranchRefs],

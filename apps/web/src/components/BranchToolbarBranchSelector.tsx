@@ -688,8 +688,11 @@ export function BranchToolbarBranchSelector({
         })
       : null,
   );
+  // Ref lists stream, so `isPending` stays true after the first result arrives.
+  const isConfiguredBasePending =
+    configuredBaseQuery.isPending && configuredBaseQuery.data === null;
   const worktreeBaseBranchCandidate =
-    isInitialBranchesLoadPending || configuredBaseQuery.isPending
+    isInitialBranchesLoadPending || isConfiguredBasePending
       ? null
       : resolveDefaultWorktreeBaseBranch(
           [...(configuredBaseQuery.data?.refs ?? []), ...refs],
