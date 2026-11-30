@@ -1,0 +1,109 @@
+name: Custom build
+
+# Builds every push to the custom branch: checks the Nix package (refreshing
+# custom/hashes.json when lockfiles moved) and packages the macOS app into the
+# draft release "custom-latest". Drafts are visible only to repository
+# collaborators, so the T3 Code-branded build is never published.
+
+on:
+  push:
+    branches: [custom]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: custom-build
+  cancel-in-progress: true
+
+jobs:
+  nix:
+    name: Nix package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        shell: bash
+        env:
+          GIT_TERMINAL_PROMPT: "0"
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --no-tags --depth=1 -q origin "$GITHUB_SHA"
+          git checkout -q -B custom FETCH_HEAD
+
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+
+      - name: Refresh dependency hashes
+        run: FLAKE="git+file://$PWD?shallow=1" custom/update-hashes.sh
+
+      # Pushes made with GITHUB_TOKEN start no workflow, so this cannot loop.
+      - name: Commit refreshed hashes
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git diff --quiet custom/hashes.json; then
+            echo "Hashes are current."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "chore(custom): refresh Nix dependency hashes" custom/hashes.json
+          git push origin HEAD:custom
+
+      - name: Build
+        run: nix build --print-build-logs "git+file://$PWD?shallow=1#default"
+
+  macos:
+    name: macOS app
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        shell: bash
+        env:
+          GIT_TERMINAL_PROMPT: "0"
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          git fetch --no-tags --depth=1 -q origin "$GITHUB_SHA"
+          git sparse-checkout set --no-cone '/*' '!/.repos/'
+          git checkout -q --detach FETCH_HEAD
+
+      - name: Setup dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=t3... --filter=@t3tools/web... --filter=@t3tools/desktop... --filter=@t3tools/scripts...
+
+      - name: Build DMG
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(jq -r .version apps/server/package.json)-custom.$(date -u +%Y%m%d).g${GITHUB_SHA::7}"
+          echo "CUSTOM_VERSION=$version" >> "$GITHUB_ENV"
+          node scripts/update-release-package-versions.ts "$version"
+          # Public T3 Connect identifiers, the same ones upstream preview builds use.
+          cp .env.example .env
+          # Without GITHUB_REPOSITORY the app gets no update feed, so it can never
+          # replace itself with an official release.
+          env -u GITHUB_REPOSITORY node scripts/build-desktop-artifact.ts \
+            --platform mac --target dmg --arch arm64 \
+            --version "$version" --output-dir release
+
+      - name: Publish draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/releases" --paginate \
+            --jq '.[] | select(.draft and .tag_name == "custom-latest") | .id' |
+            while read -r id; do gh api -X DELETE "repos/$GH_REPO/releases/$id"; done
+          gh release create custom-latest --draft --target "$GITHUB_SHA" \
+            --title "Custom build $CUSTOM_VERSION" \
+            --notes "Unofficial personal build of ${GITHUB_SHA}. Install with custom/install-macos.sh." \
+            release/*.dmg
