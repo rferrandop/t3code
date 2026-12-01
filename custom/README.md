@@ -1,6 +1,6 @@
 # Personal T3 Code build
 
-An unofficial personal fork of [pingdotgg/t3code](https://github.com/pingdotgg/t3code): upstream `main` plus my own changes, built for NixOS (Nix flake) and macOS (DMG from CI). It is not affiliated with T3 Tools, Inc. Builds keep the T3 Code name and icons, so they stay private: macOS builds go to a draft release, never a published one (see [TRADEMARK.md](../TRADEMARK.md)).
+An unofficial personal fork of [pingdotgg/t3code](https://github.com/pingdotgg/t3code): upstream `main` plus my own changes, built for NixOS (Nix flake), macOS (DMG from CI), and Windows (installer from CI). It is not affiliated with T3 Tools, Inc. Builds keep the T3 Code name and icons, so they stay private: macOS and Windows builds go to a draft release, never a published one (see [TRADEMARK.md](../TRADEMARK.md)).
 
 ## Branches
 
@@ -12,7 +12,7 @@ Everything fork-specific lives in `custom/`, `flake.nix`, `flake.lock`, and `.gi
 ## Automation
 
 - **Custom sync** (daily, or run it by hand): merges upstream `main` into `custom`, mirrors `main`, and disables upstream's workflows, which need pingdotgg's runners and secrets.
-- **Custom build** (every push to `custom`): refreshes `custom/hashes.json` when lockfiles move, builds the Nix package, and replaces the `custom-latest` draft release with a new macOS arm64 DMG.
+- **Custom build** (every push to `custom`): refreshes `custom/hashes.json` when lockfiles move, builds the Nix package, and replaces the `custom-latest` draft release with a new macOS arm64 DMG and Windows x64 installer.
 
 If upstream conflicts with a customization, the sync fails and GitHub emails you. Resolve it locally:
 
@@ -63,3 +63,14 @@ It installs to `~/Applications/T3 Code (Beta).app`, which needs no admin rights;
 - The build is ad hoc signed. In-app updates are off, so run the script again to update.
 - After each update macOS may ask again for Keychain access ("T3 Code Safe Storage") and for privacy permissions. Choose **Always Allow**.
 - Passkey sign-in for T3 Connect needs the official signed app.
+
+## Windows
+
+Download and run the newest installer (needs `gh auth login` with access to this repo's drafts):
+
+```powershell
+gh release download custom-latest --pattern '*-x64.exe' --output "$env:TEMP\t3-custom.exe" --clobber
+& "$env:TEMP\t3-custom.exe"
+```
+
+The build is unsigned, so SmartScreen warns on first launch. It uses the official app id and product name, so installing it replaces an official installation and keeps that build's data and settings. In-app updates are off, so download the installer again to update.

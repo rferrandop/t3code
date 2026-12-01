@@ -1,9 +1,9 @@
 name: Custom build
 
 # Builds every push to the custom branch: checks the Nix package (refreshing
-# custom/hashes.json when lockfiles moved) and packages the macOS app into the
-# draft release "custom-latest". Drafts are visible only to repository
-# collaborators, so the T3 Code-branded build is never published.
+# custom/hashes.json when lockfiles moved) and packages the macOS and Windows
+# apps into the draft release "custom-latest". Drafts are visible only to
+# repository collaborators, so the T3 Code-branded builds are never published.
 
 on:
   push:
@@ -18,6 +18,26 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      value: ${{ steps.version.outputs.value }}
+    steps:
+      - name: Resolve version
+        id: version
+        shell: bash
+        env:
+          GIT_TERMINAL_PROMPT: "0"
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          git fetch --no-tags --depth=1 -q origin "$GITHUB_SHA"
+          base="$(git show FETCH_HEAD:apps/server/package.json | jq -r .version)"
+          echo "value=${base}-custom.$(date -u +%Y%m%d).g${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
   nix:
     name: Nix package
     runs-on: ubuntu-24.04
@@ -58,11 +78,14 @@ jobs:
 
   macos:
     name: macOS app
+    needs: version
     # Hosted arm64 macOS runners often never pick up free-plan jobs, so this
     # cross-builds the arm64 app on Intel. The build then skips the server
     # compile cache (it cannot run arm64), which only slows the first start.
     runs-on: macos-15-intel
     timeout-minutes: 90
+    env:
+      CUSTOM_VERSION: ${{ needs.version.outputs.value }}
     steps:
       # The Apple Speech helper needs the macOS 26 SDK for SpeechAnalyzer.
       - name: Select Xcode 26
@@ -101,29 +124,120 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          version="$(jq -r .version apps/server/package.json)-custom.$(date -u +%Y%m%d).g${GITHUB_SHA::7}"
-          echo "CUSTOM_VERSION=$version" >> "$GITHUB_ENV"
-          node scripts/update-release-package-versions.ts "$version"
+          node scripts/update-release-package-versions.ts "$CUSTOM_VERSION"
           # Public T3 Connect identifiers, the same ones upstream preview builds use.
           cp .env.example .env
           # Without GITHUB_REPOSITORY the app gets no update feed, so it can never
           # replace itself with an official release.
           env -u GITHUB_REPOSITORY node scripts/build-desktop-artifact.ts \
             --platform mac --target dmg --arch arm64 \
-            --build-version "$version" --output-dir release
+            --build-version "$CUSTOM_VERSION" --output-dir release
           ls release/*.dmg
 
-      - name: Publish draft release
+      - name: Upload DMG
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: custom-macos
+          path: release/*.dmg
+          if-no-files-found: error
+          compression-level: 0
+
+  windows:
+    name: Windows app
+    needs: version
+    # NSIS packaging runs natively here, so no wine or cargo-xwin is involved;
+    # the runner already ships Rust, Python, and Visual Studio Build Tools.
+    runs-on: windows-2025
+    timeout-minutes: 120
+    env:
+      CUSTOM_VERSION: ${{ needs.version.outputs.value }}
+    steps:
+      - name: Checkout
+        shell: bash
+        env:
+          GIT_TERMINAL_PROMPT: "0"
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          git fetch --no-tags --depth=1 -q origin "$GITHUB_SHA"
+          git sparse-checkout set --no-cone '/*' '!/.repos/'
+          git checkout -q --detach FETCH_HEAD
+
+      - name: Add the x64 Rust target
+        shell: bash
+        run: rustup target add x86_64-pc-windows-msvc
+
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
+        with:
+          node-version-file: package.json
+          cache: false
+          run-install: false
+
+      # setup-vp's own cache restores a Linux-shaped store on Windows (#7975),
+      # which is slower than no cache. Cache pnpm's Windows store directly.
+      - name: Resolve package cache path
+        id: package_cache_path
+        shell: pwsh
+        run: '"path=$(vp pm cache dir)" >> $env:GITHUB_OUTPUT'
+
+      - name: Cache packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.package_cache_path.outputs.path }}
+          key: custom-windows-packages-v1-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json') }}
+
+      - name: Install dependencies
+        run: vp install --filter=t3... --filter=@t3tools/web... --filter=@t3tools/desktop... --filter=@t3tools/scripts...
+
+      - name: Build installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/update-release-package-versions.ts "$CUSTOM_VERSION"
+          # Public T3 Connect identifiers, the same ones upstream preview builds use.
+          cp .env.example .env
+          # Without GITHUB_REPOSITORY the app gets no update feed, so it can never
+          # replace itself with an official release.
+          env -u GITHUB_REPOSITORY node scripts/build-desktop-artifact.ts \
+            --platform win --target nsis --arch x64 \
+            --build-version "$CUSTOM_VERSION" --output-dir release
+          ls release/*.exe
+
+      - name: Upload installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: custom-windows
+          path: release/*.exe
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    name: Draft release
+    needs: [version, macos, windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Download installers
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: release
+          merge-multiple: true
+
+      - name: Replace draft release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.version.outputs.value }}
         run: |
           set -euo pipefail
+          ls -l release
           gh api "repos/$GH_REPO/releases" --paginate \
             --jq '.[] | select(.draft and .tag_name == "custom-latest") | .id' |
             while read -r id; do gh api -X DELETE "repos/$GH_REPO/releases/$id"; done
           gh release create custom-latest --draft --target "$GITHUB_SHA" \
-            --title "Custom build $CUSTOM_VERSION" \
-            --notes "Unofficial personal build of ${GITHUB_SHA}. Install with custom/install-macos.sh." \
-            release/*.dmg
+            --title "Custom build $VERSION" \
+            --notes "Unofficial personal build of ${GITHUB_SHA}. Install with custom/install-macos.sh on macOS, or run the Windows installer." \
+            release/*
