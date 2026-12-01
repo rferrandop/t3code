@@ -43,6 +43,7 @@ import {
 import { loadRepoEnv } from "./lib/public-config.ts";
 import { selectDesktopRuntimeExternalDependencies } from "./lib/desktop-external-packages.ts";
 import { resolveCatalogDependencies } from "./lib/resolve-catalog.ts";
+import { SERVER_COMPILE_CACHE_DIRECTORY } from "./lib/server-compile-cache.ts";
 import { resolveTaggedSourceVersion } from "./lib/tagged-source-version.ts";
 
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
@@ -3252,7 +3253,10 @@ function collectUnpackedAsarFiles(
   return output;
 }
 
-const countPayloadFiles = Effect.fn("desktopArtifact.countPayloadFiles")(function* (root: string) {
+const countPayloadFiles = Effect.fn("desktopArtifact.countPayloadFiles")(function* (
+  root: string,
+  skippedDirectories: ReadonlyArray<string> = [],
+) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const pendingDirectories = [root];
@@ -3266,7 +3270,9 @@ const countPayloadFiles = Effect.fn("desktopArtifact.countPayloadFiles")(functio
       const entryPath = path.join(directory, entry);
       const stat = yield* fs.stat(entryPath);
       if (stat.type === "Directory") {
-        pendingDirectories.push(entryPath);
+        if (!skippedDirectories.includes(path.relative(root, entryPath))) {
+          pendingDirectories.push(entryPath);
+        }
       } else if (stat.type === "File") {
         files.push(path.relative(root, entryPath));
       }
@@ -3583,7 +3589,11 @@ export const validateWindowsPackagedPayload = Effect.fn(
     }
   }
 
-  const { count: fileCount, files: payloadFiles } = yield* countPayloadFiles(packagedAppDir);
+  // A native build writes one bytecode file per server module here; the budget
+  // guards the staged natives, not a cache whose size follows the bundle.
+  const { count: fileCount, files: payloadFiles } = yield* countPayloadFiles(packagedAppDir, [
+    path.join("resources", SERVER_COMPILE_CACHE_DIRECTORY),
+  ]);
   if (fileCount > fileLimit) {
     yield* Effect.logError(
       `[desktop-artifact] Windows payload files (${String(fileCount)}):\n${payloadFiles.join("\n")}`,

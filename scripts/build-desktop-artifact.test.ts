@@ -68,6 +68,7 @@ import {
   WSL_RUNTIME_ARCHIVE_NAME,
   wslRuntimeArchiveStem,
 } from "./build-desktop-artifact.ts";
+import { SERVER_COMPILE_CACHE_DIRECTORY } from "./lib/server-compile-cache.ts";
 import {
   ReleasePackageManifestError,
   releasePackageFiles,
@@ -1447,6 +1448,44 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         assert.isAbove(error.fileCount ?? 0, 2);
       }),
     ),
+  );
+
+  it.effect("excludes the generated server compile cache from the Windows payload budget", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const fixture = yield* makeWindowsPayloadFixture({ copyUnpackedNatives: true });
+        const baseline = yield* validateWindowsPackagedPayload({
+          stageDistDir: fixture.stageDistDir,
+          appExecutableName: fixture.appExecutableName,
+          targetArch: "x64",
+          appVersion: WINDOWS_PAYLOAD_FIXTURE_VERSION,
+        });
+        const cacheDir = path.join(
+          fixture.packagedAppDir,
+          "resources",
+          SERVER_COMPILE_CACHE_DIRECTORY,
+        );
+        yield* fs.makeDirectory(cacheDir, { recursive: true });
+        yield* Effect.forEach(
+          Array.from({ length: 20 }, (_, index) => index),
+          (index) =>
+            fs.writeFileString(path.join(cacheDir, String(index).padStart(8, "0")), "cache"),
+          { discard: true },
+        );
+
+        const withCache = yield* validateWindowsPackagedPayload({
+          stageDistDir: fixture.stageDistDir,
+          appExecutableName: fixture.appExecutableName,
+          targetArch: "x64",
+          appVersion: WINDOWS_PAYLOAD_FIXTURE_VERSION,
+          fileLimit: baseline.fileCount,
+        });
+
+        assert.equal(withCache.fileCount, baseline.fileCount);
+      }),
+    ).pipe(Effect.provideService(HostProcess.Platform, "linux")),
   );
 
   it.effect("rejects a sidecar whose extracted server bundle cannot resolve", () =>
