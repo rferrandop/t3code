@@ -13219,7 +13219,5 @@
   "437b4b645502a492": "The branch new worktree threads start from. Leave empty to use the repository's default branch, which is also used when a repository has no branch of this name.",
   "bb21a3dc1e41fa00": "Reset default base branch to default",
   "a4d45e701fd1ecd6": "Repository default",
-  "eefdf93ead635ce3": "new worktrees base branch start from main develop default",
-  "5389b12861f04c37": "리뷰 중",
-  "79d8f390f1042c1f": "PR 업데이트"
+  "eefdf93ead635ce3": "new worktrees base branch start from main develop default"
 }

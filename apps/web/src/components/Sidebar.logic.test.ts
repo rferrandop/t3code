@@ -38,7 +38,6 @@ import {
   type SidebarSection,
   resolveSidebarDropVerb,
   groupSidebarThreadsByProject,
-  isSidebarThreadParkedInReview,
   resolveSidebarFolderDot,
   sidebarFolderExpansionKeys,
   withoutRemovedCheckout,
@@ -1807,60 +1806,6 @@ describe("resolveSidebarFolderDot", () => {
     expect(resolveSidebarFolderDot([idle, working])).toBe("working");
     expect(resolveSidebarFolderDot([working, unread])).toBe("unread");
     expect(resolveSidebarFolderDot([unread, limited])).toBe("attention");
-  });
-});
-
-describe("isSidebarThreadParkedInReview", () => {
-  const prUpdatedAt = "2026-03-09T10:03:00.000Z";
-  const inReview = {
-    hasActionableProposedPlan: false,
-    hasPendingApprovals: false,
-    hasPendingUserInput: false,
-    interactionMode: "default" as const,
-    latestRun: makeLatestRun(),
-    lastVisitedAt: "2026-03-09T10:06:00.000Z",
-    runtime: null,
-    pullRequests: [
-      {
-        host: "github.com",
-        repository: "acme/app",
-        number: 1 as never,
-        url: "https://github.com/acme/app/pull/1",
-        source: "created" as const,
-        linkedAt: "2026-03-09T10:00:00.000Z",
-        snapshot: {
-          state: "open" as const,
-          title: "Review shelf",
-          headBranch: "feature" as never,
-          baseBranch: "main" as never,
-          isDraft: false,
-          updatedAt: prUpdatedAt,
-          syncedAt: prUpdatedAt,
-        },
-        stack: null,
-      },
-    ],
-  };
-
-  it("parks a seen thread whose pull request is in review", () => {
-    expect(isSidebarThreadParkedInReview(inReview)).toBe(true);
-  });
-
-  it("returns the thread to the inbox for new review activity or unseen work", () => {
-    const reviewed = "2026-03-09T10:10:00.000Z";
-    const [link] = inReview.pullRequests;
-    expect(
-      isSidebarThreadParkedInReview({
-        ...inReview,
-        pullRequests: [{ ...link!, snapshot: { ...link!.snapshot, updatedAt: reviewed } }],
-      }),
-    ).toBe(false);
-    // A finished run the user has not opened yet stays in the inbox.
-    expect(
-      isSidebarThreadParkedInReview({ ...inReview, lastVisitedAt: "2026-03-09T10:04:00.000Z" }),
-    ).toBe(false);
-    expect(isSidebarThreadParkedInReview({ ...inReview, hasPendingApprovals: true })).toBe(false);
-    expect(isSidebarThreadParkedInReview({ ...inReview, pullRequests: [] })).toBe(false);
   });
 });
 

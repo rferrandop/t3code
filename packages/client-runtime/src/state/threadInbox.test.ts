@@ -1,20 +1,11 @@
-import {
-  EnvironmentId,
-  GitRefName,
-  PositiveInt,
-  ProviderInstanceId,
-  RunId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { EnvironmentId, ProviderInstanceId, RunId, ThreadId } from "@t3tools/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
   createInboxReturnTracker,
-  isThreadInReview,
   isThreadWorking,
   sortInboxThreadsByReturn,
   sortWorkingThreadsBySend,
-  unseenPullRequestActivityAt,
 } from "./threadInbox.ts";
 
 const environmentId = EnvironmentId.make("environment-1");
@@ -298,83 +289,5 @@ describe("sortWorkingThreadsBySend", () => {
     expect(
       sortWorkingThreadsBySend([launched, sentFirst, sentLast]).map((thread) => thread.id),
     ).toEqual(["sent-last", "sent-first", "launched"]);
-  });
-});
-
-describe("pull request review", () => {
-  const snapshot = (
-    updatedAt: string,
-    overrides: { state?: "open" | "merged"; isDraft?: boolean } = {},
-  ) => ({
-    state: overrides.state ?? ("open" as const),
-    title: "Add review shelf",
-    headBranch: GitRefName.make("feature"),
-    baseBranch: GitRefName.make("main"),
-    isDraft: overrides.isDraft ?? false,
-    updatedAt,
-    syncedAt: updatedAt,
-  });
-  const reviewThread = (
-    prSnapshot: ReturnType<typeof snapshot> | null,
-    seen: { lastVisitedAt?: string | null; completedAt?: string } = {},
-  ) => ({
-    pullRequests: [
-      {
-        host: "github.com",
-        repository: "acme/app",
-        number: PositiveInt.make(1),
-        url: "https://github.com/acme/app/pull/1",
-        source: "created" as const,
-        linkedAt: "2026-06-01T00:00:00.000Z",
-        snapshot: prSnapshot,
-        stack: null,
-      },
-    ],
-    latestRun:
-      seen.completedAt === undefined
-        ? null
-        : {
-            runId: RunId.make("run-1"),
-            status: "completed" as const,
-            requestedAt: "2026-06-01T00:00:00.000Z",
-            startedAt: "2026-06-01T00:00:00.000Z",
-            completedAt: seen.completedAt,
-            assistantMessageId: null,
-          },
-    lastVisitedAt: seen.lastVisitedAt ?? null,
-  });
-
-  it("counts only open, ready pull requests as in review", () => {
-    expect(isThreadInReview(reviewThread(snapshot("2026-06-01T01:00:00.000Z")))).toBe(true);
-    expect(
-      isThreadInReview(reviewThread(snapshot("2026-06-01T01:00:00.000Z", { isDraft: true }))),
-    ).toBe(false);
-    expect(
-      isThreadInReview(reviewThread(snapshot("2026-06-01T01:00:00.000Z", { state: "merged" }))),
-    ).toBe(false);
-    expect(isThreadInReview(reviewThread(null))).toBe(false);
-  });
-
-  it("reports pull request activity newer than the user's visit and the agent's last run", () => {
-    const updatedAt = "2026-06-01T02:00:00.000Z";
-    expect(
-      unseenPullRequestActivityAt(
-        reviewThread(snapshot(updatedAt), { lastVisitedAt: "2026-06-01T01:00:00.000Z" }),
-      ),
-    ).toBe(Date.parse(updatedAt));
-    // The agent's own push lands before its run completes.
-    expect(
-      unseenPullRequestActivityAt(
-        reviewThread(snapshot(updatedAt), {
-          lastVisitedAt: "2026-06-01T01:00:00.000Z",
-          completedAt: "2026-06-01T02:00:05.000Z",
-        }),
-      ),
-    ).toBeNull();
-    expect(
-      unseenPullRequestActivityAt(
-        reviewThread(snapshot(updatedAt), { lastVisitedAt: "2026-06-01T03:00:00.000Z" }),
-      ),
-    ).toBeNull();
   });
 });
