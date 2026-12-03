@@ -29,18 +29,16 @@ export function DefaultBaseBranchSettings(props: {
   return (
     <View className="gap-2 px-4 py-3">
       <Text className="text-sm text-foreground-muted">
-        {gt(
-          "The branch new worktree threads start from. Leave empty to use the repository's default branch, which is also used when a repository has no branch of this name.",
-        )}
+        {gt`The branch new worktree threads start from. Leave empty to use the repository's default branch, which is also used when a repository has no branch of this name.`}
       </Text>
       <AppTextInput
         key={props.value}
-        accessibilityLabel={gt("Default base branch")}
+        accessibilityLabel={gt`Default base branch`}
         onChangeText={(text) => {
           draft.current = { text, over: props.value };
         }}
         defaultValue={props.value ?? ""}
-        placeholder={props.value === null ? gt("Mixed") : gt("Repository default")}
+        placeholder={props.value === null ? gt`Mixed` : gt`Repository default`}
         editable={!props.disabled}
         autoCapitalize="none"
         autoCorrect={false}
