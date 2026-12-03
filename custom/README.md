@@ -11,24 +11,30 @@ Everything fork-specific lives in `custom/`, `flake.nix`, `flake.lock`, and `.gi
 
 ## Automation
 
-- **Custom sync** (daily, or run it by hand): merges upstream `main` into `custom`, mirrors `main`, and disables upstream's workflows, which need pingdotgg's runners and secrets.
 - **Custom build** (every push to `custom`): refreshes `custom/hashes.json` when lockfiles move, builds the Nix package, and replaces the `custom-latest` draft release with a new macOS arm64 DMG and Windows x64 installer.
 
-If upstream conflicts with a customization, the sync fails and GitHub emails you. Resolve it locally:
+## Syncing upstream
+
+Syncing is done by hand, on demand:
 
 ```sh
 git remote add upstream https://github.com/pingdotgg/t3code.git  # once
 git fetch upstream
 git switch custom
-git merge upstream/main      # resolve, then commit
+git merge upstream/main      # resolve conflicts, then commit
 git push origin custom       # Custom build refreshes the Nix hashes
+git push origin upstream/main:refs/heads/main
 ```
 
-### One-time setup
+Upstream's workflows need pingdotgg's runners and secrets, and new ones arrive enabled. After a sync, disable any that are active:
 
-1. Create a fine-grained token for this repository with **Contents** and **Workflows** read/write, and save it as the `CUSTOM_SYNC_TOKEN` Actions secret. `GITHUB_TOKEN` cannot push upstream's workflow file changes.
-2. Make `custom` the default branch. Scheduled workflows only run from it.
-3. Run **Custom sync** once by hand.
+```sh
+gh workflow list -R rferrandop/t3code --all --json id,path,state --jq \
+  '.[] | select(.state == "active" and (.path | test("^\\.github/workflows/custom-") | not)) | .id' |
+  xargs -rn1 gh workflow disable -R rferrandop/t3code
+```
+
+Make `custom` the default branch so its workflows are the ones GitHub shows.
 
 ## NixOS
 
