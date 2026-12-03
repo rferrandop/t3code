@@ -76,8 +76,10 @@ jobs:
         run: gh workflow run custom-build.yml --ref custom
 
       # Upstream's workflows target pingdotgg's runners and secrets, and new ones
-      # arrive enabled, so every sync disables whatever is not ours.
+      # arrive enabled, so every sync disables whatever is not ours and re-enables
+      # ours if something switched them off.
       - name: Disable upstream workflows
+        if: always()
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -85,8 +87,15 @@ jobs:
         run: |
           set -euo pipefail
           gh workflow list --all --json id,path,state --jq \
-            '.[] | select(.state == "active" and (.path | test("^\\.github/workflows/custom-") | not)) | "\(.id) \(.path)"' |
-            while read -r id path; do
-              echo "Disabling $path"
-              gh workflow disable "$id"
+            '.[] | (.path | test("^\\.github/workflows/custom-")) as $ours
+              | select(($ours and .state != "active") or ((($ours) | not) and .state == "active"))
+              | "\(.id) \($ours) \(.path)"' |
+            while read -r id ours path; do
+              if [[ "$ours" == "true" ]]; then
+                echo "Enabling $path"
+                gh workflow enable "$id"
+              else
+                echo "Disabling $path"
+                gh workflow disable "$id"
+              fi
             done
