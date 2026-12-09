@@ -10,7 +10,11 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { ThreadStructureRuntime } from "@t3tools/client-runtime/state/shell";
 import * as Schema from "effect/Schema";
 import { msg } from "gt-react";
-import { findConfiguredWorktreeBase, sanitizeNewRefName } from "@t3tools/shared/git";
+import {
+  findConfiguredWorktreeBase,
+  refSearchMatches,
+  sanitizeNewRefName,
+} from "@t3tools/shared/git";
 import { workspaceRelativeFilePath } from "@t3tools/shared/path";
 import { toSortableTimestamp } from "@t3tools/client-runtime/state/thread-sort";
 import { m, type MessageResolver } from "../i18n/messages";
@@ -33,6 +37,7 @@ export interface EnvironmentOption {
   projectId: ProjectId | null;
   label: string;
   isPrimary: boolean;
+  pinned?: boolean;
   machine: EnvironmentMachineKind;
 }
 
@@ -423,8 +428,7 @@ export function shouldIncludeBranchPickerItem(input: {
     return true;
   }
 
-  const lowerItemValue = itemValue.toLowerCase();
-  if (lowerItemValue.includes(normalizedQuery)) {
+  if (refSearchMatches(itemValue, normalizedQuery)) {
     return true;
   }
 
@@ -432,6 +436,6 @@ export function shouldIncludeBranchPickerItem(input: {
   return (
     sanitizedQuery.length > 0 &&
     sanitizedQuery !== normalizedQuery &&
-    lowerItemValue.includes(sanitizedQuery)
+    refSearchMatches(itemValue, sanitizedQuery)
   );
 }

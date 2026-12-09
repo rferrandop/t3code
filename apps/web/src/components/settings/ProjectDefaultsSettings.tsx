@@ -636,15 +636,13 @@ export function DefaultBaseBranchRow() {
       serverScoped
       settingKeys={["defaultWorktreeBaseBranch"]}
       {...searchableSetting("default-worktree-base-branch")}
-      description={gt(
-        "The branch new worktree threads start from. Leave empty to use the repository's default branch, which is also used when a repository has no branch of this name.",
-      )}
+      description={gt`The branch new worktree threads start from. Leave empty to use the repository's default branch, which is also used when a repository has no branch of this name.`}
       resetAction={
         // A project override resets from its inheritance menu; writing "" would pin the
         // repository default instead of inheriting.
         !isProjectScope && (mixed || settings.defaultWorktreeBaseBranch !== "") ? (
           <SettingResetButton
-            ariaLabel={gt("Reset default base branch to default")}
+            ariaLabel={gt`Reset default base branch to default`}
             onClick={() => updateSettings({ defaultWorktreeBaseBranch: "" })}
           />
         ) : null
@@ -652,16 +650,14 @@ export function DefaultBaseBranchRow() {
       control={
         <Input
           key={`${scopeKey}:${mixed}:${settings.defaultWorktreeBaseBranch}`}
-          aria-label={gt("Default base branch")}
+          aria-label={gt`Default base branch`}
           autoCapitalize="none"
           spellCheck={false}
           onChange={() => {
             edited.current = true;
           }}
           placeholder={
-            mixed
-              ? gt("Mixed", { $context: "values differ across targets" })
-              : gt("Repository default")
+            mixed ? gt({ context: "values differ across targets" })`Mixed` : gt`Repository default`
           }
           defaultValue={mixed ? "" : settings.defaultWorktreeBaseBranch}
           onBlur={(event) => {
