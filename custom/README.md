@@ -26,7 +26,7 @@ git push origin custom       # Custom build refreshes the Nix hashes
 git push origin upstream/main:refs/heads/main
 ```
 
-Custom build must stay enabled so every push to `custom` builds; it has been found disabled before, which silently stops builds. Upstream's workflows need pingdotgg's runners and secrets, and new ones arrive enabled. On each sync, before pushing, enable the `custom-*` workflows and disable every other active one:
+Custom build must stay enabled so every push to `custom` builds; it has been found disabled before, which silently stops builds. Upstream's workflows need pingdotgg's runners and secrets, and new ones arrive enabled. On each sync, enable the `custom-*` workflows before pushing, then disable every other active one after pushing:
 
 ```sh
 gh workflow list -R rferrandop/t3code --all --json id,path,state --jq \
