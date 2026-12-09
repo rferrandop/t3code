@@ -7,7 +7,7 @@ An unofficial personal fork of [pingdotgg/t3code](https://github.com/pingdotgg/t
 - `custom` (default branch): upstream plus my changes. Commit customizations here.
 - `main`: a read-only mirror of upstream `main`. `git diff main...custom` shows exactly what I changed.
 
-Everything fork-specific lives in `custom/`, `flake.nix`, `flake.lock`, and `.github/workflows/custom-*.yml`, so upstream merges never touch it. Keep customizations small and in as few upstream files as possible; every edited upstream line is a future merge conflict.
+Everything fork-specific lives in `custom/`, `flake.nix`, `flake.lock`, `.github/workflows/custom-*.yml`, and `.agents/skills/custom-*/`, so upstream merges never touch it. Keep customizations small and in as few upstream files as possible; every edited upstream line is a future merge conflict.
 
 ## Automation
 
@@ -15,7 +15,7 @@ Everything fork-specific lives in `custom/`, `flake.nix`, `flake.lock`, and `.gi
 
 ## Syncing upstream
 
-Syncing is done by hand, on demand:
+Syncing is done by hand, on demand. Agents can run the `custom-upstream-sync` skill, which follows these steps:
 
 ```sh
 git remote add upstream https://github.com/pingdotgg/t3code.git  # once
@@ -26,9 +26,12 @@ git push origin custom       # Custom build refreshes the Nix hashes
 git push origin upstream/main:refs/heads/main
 ```
 
-Upstream's workflows need pingdotgg's runners and secrets, and new ones arrive enabled. After a sync, disable any that are active:
+Custom build must stay enabled so every push to `custom` builds; it has been found disabled before, which silently stops builds. Upstream's workflows need pingdotgg's runners and secrets, and new ones arrive enabled. On each sync, before pushing, enable the `custom-*` workflows and disable every other active one:
 
 ```sh
+gh workflow list -R rferrandop/t3code --all --json id,path,state --jq \
+  '.[] | select(.state != "active" and (.path | test("^\\.github/workflows/custom-"))) | .id' |
+  xargs -rn1 gh workflow enable -R rferrandop/t3code
 gh workflow list -R rferrandop/t3code --all --json id,path,state --jq \
   '.[] | select(.state == "active" and (.path | test("^\\.github/workflows/custom-") | not)) | .id' |
   xargs -rn1 gh workflow disable -R rferrandop/t3code
