@@ -64,10 +64,17 @@ let
   unwrapped = (pkgs.t3code.unwrapped.override { pnpm_12 = pnpm; }).overrideAttrs (prev: {
     inherit version src;
 
-    # Public T3 Connect identifiers, the same ones upstream preview builds use.
-    postPatch = prev.postPatch + ''
-      cp .env.example .env
-    '';
+    # Upstream's dev server already defaults to 127.0.0.1, so nixpkgs' rewrite of
+    # `explicitHost || "localhost"` finds nothing. Public T3 Connect identifiers below are
+    # the same ones upstream preview builds use.
+    postPatch =
+      lib.replaceStrings
+        [ "--replace-fail 'const host = explicitHost || \"localhost\";'" ]
+        [ "--replace-quiet 'const host = explicitHost || \"localhost\";'" ]
+        prev.postPatch
+      + ''
+        cp .env.example .env
+      '';
 
     pnpmDeps = pkgs.fetchPnpmDeps {
       inherit pnpm;
