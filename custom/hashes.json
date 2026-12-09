@@ -1,4 +1,10 @@
 {
-  "pnpmDeps": "sha256-CC2dLMLfkyYaScCwHjCxFIrAXNw+glSu/4wjYOBlltQ=",
-  "cargo": "sha256-QartZALjE2BxgfKcV3CJjtG6oSNE/Vcbz2ESx1UrRbk="
+  "pnpmDeps": "sha256-QiENwK+hDzO843NAd61/QI0McieEg/82MBmgXPJ5riM=",
+  "cargo": "sha256-QartZALjE2BxgfKcV3CJjtG6oSNE/Vcbz2ESx1UrRbk=",
+  "pnpm": {
+    "linux-x64-musl": "sha256-aaKQvF8QV0usYQhrlpyQL3PZecah2BBwYAupVAjKu+g=",
+    "linux-arm64-musl": "sha256-2Q61KH/nrcJ0Z9BjiOKq+jfjmC3i7E6qCM1xC5s0t7E=",
+    "darwin-arm64": "sha256-O3GooM8/G9uNZcLQa/VFdSAe5KYrfsVo6HSvXDECJ2A=",
+    "version": "12.26.0"
+  }
 }

@@ -14,6 +14,21 @@ set_hash() {
   mv "$file.tmp" "$file"
 }
 
+# pnpm release binaries, one per platform package.nix maps a flake system to. They are
+# fetched by URL, since another system's fetch cannot be built here.
+pnpm_version="$(jq -r '.packageManager | ltrimstr("pnpm@") | split("+")[0]' package.json)"
+if [[ "$(jq -r '.pnpm.version // ""' "$file")" != "$pnpm_version" ]]; then
+  for platform in linux-x64-musl linux-arm64-musl darwin-arm64; do
+    echo "Computing pnpm $pnpm_version $platform..." >&2
+    url="https://github.com/pnpm/pnpm/releases/download/v$pnpm_version/pnpm-$platform.tar.gz"
+    hash="$(nix store prefetch-file --json "$url" | jq -r .hash)"
+    jq --arg platform "$platform" --arg hash "$hash" '.pnpm[$platform] = $hash' "$file" >"$file.tmp"
+    mv "$file.tmp" "$file"
+  done
+  jq --arg version "$pnpm_version" '.pnpm.version = $version' "$file" >"$file.tmp"
+  mv "$file.tmp" "$file"
+fi
+
 # An empty hash builds against lib.fakeHash, which never matches, so Nix
 # always fetches and prints the real hash (a stale hash could hit the store).
 for entry in "pnpmDeps:default.unwrapped.pnpmDeps" "cargo:default.resourceMonitor.cargoDeps"; do

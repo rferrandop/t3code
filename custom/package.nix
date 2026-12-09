@@ -29,7 +29,39 @@ let
     );
   };
 
-  unwrapped = pkgs.t3code.unwrapped.overrideAttrs (prev: {
+  # nixpkgs' pnpm_12 lags the pnpm that writes upstream's lockfile, and older 12.x releases
+  # reject it as outdated, so build with that exact release. The Linux binaries are static.
+  # update-hashes.sh refreshes hashes.json's per-platform hashes when packageManager moves.
+  pnpmVersion = lib.head (
+    lib.splitString "+" (lib.removePrefix "pnpm@" (lib.importJSON ../package.json).packageManager)
+  );
+  pnpmPlatform =
+    {
+      x86_64-linux = "linux-x64-musl";
+      aarch64-linux = "linux-arm64-musl";
+      aarch64-darwin = "darwin-arm64";
+    }
+    .${pkgs.stdenv.hostPlatform.system};
+  pnpm = pkgs.stdenvNoCC.mkDerivation {
+    pname = "pnpm";
+    version = pnpmVersion;
+    src = pkgs.fetchurl {
+      url = "https://github.com/pnpm/pnpm/releases/download/v${pnpmVersion}/pnpm-${pnpmPlatform}.tar.gz";
+      hash = hashOrFake (hashes.pnpm.${pnpmPlatform} or "");
+    };
+    sourceRoot = ".";
+    dontStrip = true;
+    dontPatchELF = true;
+    # The binary finds the node-gyp payload in dist/ beside its resolved path.
+    installPhase = ''
+      mkdir -p $out/bin $out/libexec/pnpm
+      cp -r pnpm dist $out/libexec/pnpm/
+      ln -s $out/libexec/pnpm/pnpm $out/bin/pnpm
+    '';
+    passthru = { inherit (pkgs.pnpm_12) nodejs-slim; };
+  };
+
+  unwrapped = (pkgs.t3code.unwrapped.override { pnpm_12 = pnpm; }).overrideAttrs (prev: {
     inherit version src;
 
     # Public T3 Connect identifiers, the same ones upstream preview builds use.
@@ -38,7 +70,7 @@ let
     '';
 
     pnpmDeps = pkgs.fetchPnpmDeps {
-      pnpm = pkgs.pnpm_12;
+      inherit pnpm;
       inherit (prev) pname pnpmWorkspaces;
       inherit version src;
       fetcherVersion = 5;
